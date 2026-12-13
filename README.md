@@ -48,7 +48,7 @@ This repository is structured like a real product team's workspace:
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/<your-username>/pulsecheck.git
+git clone https://github.com/shaurya-singh-chauhan/pulsecheck.git
 cd pulsecheck
 
 # 2. Install dependencies
