@@ -2,6 +2,8 @@
 
 > **Turn scattered customer feedback into RICE-prioritized roadmaps and evidence-backed 1-page PRDs in seconds.**
 
+🚀 **Live Demo:** [https://pulsecheck-alpha-lake.vercel.app](https://pulsecheck-alpha-lake.vercel.app/)
+
 Built as an end-to-end **Product Management + AI Engineering** portfolio project by **Shaurya Singh Chauhan** (B.Tech CS — AI & ML, VIT-AP).
 
 ---
