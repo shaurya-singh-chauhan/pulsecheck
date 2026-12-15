@@ -1,36 +1,42 @@
-"use client";
+'use client';
 
-import React from "react";
-import { Activity, X } from "lucide-react";
-import { TelemetryEvent } from "@/lib/types";
+import { Activity, X } from 'lucide-react';
+import type { TelemetryEvent } from '@/lib/pulsecheckData';
 
-interface TelemetryDrawerProps {
+interface EventsDrawerProps {
   open: boolean;
   events: TelemetryEvent[];
   onClose: () => void;
 }
 
-export function TelemetryDrawer({ open, events, onClose }: TelemetryDrawerProps) {
+export function EventsDrawer({ open, events, onClose }: EventsDrawerProps) {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/30 backdrop-blur-[1px]">
-      <div className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-          <div className="flex items-center gap-2">
-            <Activity className="h-4 w-4 text-indigo-600" />
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-[2px]"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Product telemetry stream"
+    >
+      <div className="flex h-full w-full max-w-md flex-col border-l border-white/10 bg-[#121215]">
+        <div className="flex items-center justify-between border-b border-white/8 px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <Activity size={16} strokeWidth={1.5} className="text-[#3B82F6]" />
             <div>
-              <h3 className="text-sm font-bold text-slate-900">Product Telemetry Stream</h3>
-              <p className="text-[11px] text-slate-500">
-                Live PM event taxonomy (PostHog / Mixpanel ready)
+              <h2 className="text-[14px] font-medium text-[#F4F4F5]">Product telemetry stream</h2>
+              <p className="text-[11px] text-[#71717A]">
+                Live event taxonomy (PostHog and Mixpanel ready)
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+            aria-label="Close telemetry stream"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-[#A1A1AA] transition-colors duration-150 hover:text-[#F4F4F5]"
           >
-            <X className="h-4 w-4" />
+            <X size={15} strokeWidth={1.5} />
           </button>
         </div>
 
@@ -38,14 +44,14 @@ export function TelemetryDrawer({ open, events, onClose }: TelemetryDrawerProps)
           {events.map((ev) => (
             <div
               key={ev.id}
-              className="rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-[11px]"
+              className="rounded-lg border border-white/8 bg-[#0E0E10] p-3 font-mono text-[11px]"
             >
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-indigo-700">{ev.name}</span>
-                <span className="text-slate-400">{ev.timestamp}</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium text-[#3B82F6]">{ev.name}</span>
+                <span className="text-[#71717A] tabular-nums">{ev.timestamp}</span>
               </div>
-              <pre className="mt-1.5 overflow-x-auto text-[10px] text-slate-600">
-                {JSON.stringify(ev.properties, null, 2)}
+              <pre className="mt-2 overflow-x-auto text-[#A1A1AA]">
+                {JSON.stringify(ev.payload, null, 2)}
               </pre>
             </div>
           ))}

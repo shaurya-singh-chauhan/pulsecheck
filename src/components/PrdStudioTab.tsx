@@ -1,279 +1,246 @@
-"use client";
+'use client';
 
-import React, { useState } from "react";
+import { useState } from 'react';
+import { Check, Copy, Download } from 'lucide-react';
 import {
-  Check,
-  Copy,
-  Download,
-  FileText,
-  Loader2,
-  Sparkles,
-  Target,
-  ShieldAlert,
-  Rocket,
-  Quote,
-} from "lucide-react";
-import { FeatureTheme, FeedbackItem, GeneratedPRD } from "@/lib/types";
-import { computeRiceScore } from "@/lib/analyzer";
+  buildPrd,
+  computeRiceScore,
+  formatArr,
+  type FeedbackSignal,
+  type RoadmapTheme,
+} from '@/lib/pulsecheckData';
 
 interface PrdStudioTabProps {
-  themes: FeatureTheme[];
-  feedback: FeedbackItem[];
-  activePrd: GeneratedPRD | null;
+  workspaceName: string;
+  themes: RoadmapTheme[];
+  signals: FeedbackSignal[];
   selectedThemeId: string | null;
-  isGenerating: boolean;
-  onGeneratePrd: (themeId: string) => Promise<void>;
-  onExportPrd: (themeTitle: string, format: "copy" | "download") => void;
+  onSelectTheme: (themeId: string) => void;
 }
 
 export function PrdStudioTab({
+  workspaceName,
   themes,
-  feedback,
-  activePrd,
+  signals,
   selectedThemeId,
-  isGenerating,
-  onGeneratePrd,
-  onExportPrd,
+  onSelectTheme,
 }: PrdStudioTabProps) {
   const [copied, setCopied] = useState(false);
 
-  const rankedThemes = [...themes]
-    .map((t) => ({ ...t, rice: computeRiceScore(t) }))
+  const ranked = [...themes]
+    .map((t) => ({
+      ...t,
+      rice: computeRiceScore(t),
+      quoteCount: signals.filter((s) => s.themeId === t.id).length,
+    }))
     .sort((a, b) => b.rice - a.rice);
 
+  const activeTheme = ranked.find((t) => t.id === selectedThemeId) ?? ranked[0];
+  const prd = activeTheme ? buildPrd(activeTheme, signals, workspaceName) : null;
+
   const handleCopy = async () => {
-    if (!activePrd) return;
-    await navigator.clipboard.writeText(activePrd.markdown);
-    setCopied(true);
-    onExportPrd(activePrd.title, "copy");
-    setTimeout(() => setCopied(false), 2000);
+    if (!prd) return;
+    try {
+      await navigator.clipboard.writeText(prd.markdown);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // ignore clipboard denial
+    }
   };
 
   const handleDownload = () => {
-    if (!activePrd) return;
-    const blob = new Blob([activePrd.markdown], { type: "text/markdown;charset=utf-8;" });
+    if (!prd) return;
+    const blob = new Blob([prd.markdown], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
+    const a = document.createElement('a');
     a.href = url;
-    a.download = `PRD-${activePrd.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.md`;
+    a.download = `${prd.themeId}-prd.md`;
     a.click();
     URL.revokeObjectURL(url);
-    onExportPrd(activePrd.title, "download");
   };
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      {/* Left: Theme Selector */}
-      <div className="space-y-3 lg:col-span-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-          <h3 className="text-sm font-bold text-slate-900">Select Roadmap Theme</h3>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Generate an executive 1-page PRD grounded in linked customer quotes & RICE scores.
-          </p>
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      {/* Left Selector */}
+      <div className="rounded-xl border border-white/8 bg-[#151518] p-4 lg:col-span-4 lg:self-start">
+        <p className="text-[13px] font-medium text-[#F4F4F5]">Select roadmap theme</p>
+        <p className="mt-0.5 text-[12px] text-[#71717A]">
+          Synthesizes linked quotes and RICE inputs into a 1-page spec
+        </p>
 
-          <div className="mt-4 space-y-2">
-            {rankedThemes.map((theme, idx) => {
-              const count = feedback.filter((f) => f.themeId === theme.id).length;
-              const isSelected = selectedThemeId === theme.id;
-
-              return (
-                <button
-                  key={theme.id}
-                  onClick={() => onGeneratePrd(theme.id)}
-                  disabled={isGenerating}
-                  className={`w-full rounded-lg border p-3 text-left transition ${
-                    isSelected
-                      ? "border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-500"
-                      : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-indigo-600">
-                      #{idx + 1} • RICE {theme.rice.toLocaleString()}
-                    </span>
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-                      {count} quotes
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs font-bold text-slate-900">{theme.title}</p>
-                </button>
-              );
-            })}
-          </div>
+        <div className="mt-4 space-y-1.5">
+          {ranked.map((theme, idx) => {
+            const active = activeTheme?.id === theme.id;
+            return (
+              <button
+                key={theme.id}
+                type="button"
+                onClick={() => onSelectTheme(theme.id)}
+                className={`w-full rounded-lg border p-3 text-left transition-colors duration-150 ${
+                  active
+                    ? 'border-[#3B82F6]/45 bg-[#1C1C21]'
+                    : 'border-white/6 bg-[#0E0E10] hover:border-white/14'
+                }`}
+              >
+                <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
+                  <span className={active ? 'text-[#3B82F6]' : 'text-[#71717A]'}>
+                    0{idx + 1} · RICE {theme.rice.toLocaleString()}
+                  </span>
+                  <span className="text-[#71717A]">{theme.quoteCount} quotes</span>
+                </div>
+                <p className="mt-1.5 text-[13px] font-medium text-[#F4F4F5]">{theme.title}</p>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Right: PRD Document Viewer */}
-      <div className="lg:col-span-8">
-        {isGenerating ? (
-          <div className="flex h-96 flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-8 text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
-            <p className="mt-3 text-sm font-semibold text-slate-900">
-              Synthesizing Customer Evidence & Drafting PRD...
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Extracting user stories, North Star metrics, guardrails, and rollout phases
-            </p>
-          </div>
-        ) : activePrd ? (
-          <div className="rounded-xl border border-slate-200 bg-white shadow-xs">
-            {/* Document Top Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-6 py-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
-                    <Sparkles className="h-3 w-3" />
-                    {activePrd.mode === "gemini" ? "Gemini 2.5 Flash" : "PulseCheck Smart Engine"}
-                  </span>
-                  <span className="text-xs text-slate-500">Generated at {activePrd.generatedAt}</span>
-                </div>
-                <h2 className="mt-1 text-lg font-extrabold text-slate-900">
-                  PRD: {activePrd.title}
-                </h2>
+      {/* Right Document */}
+      {prd && (
+        <div className="rounded-xl border border-white/8 bg-[#151518] lg:col-span-8">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/8 p-6">
+            <div>
+              <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-[#71717A] tabular-nums">
+                <span className="text-[#3B82F6]">RICE {prd.riceScore.toLocaleString()}</span>
+                {prd.arrAtRisk > 0 && (
+                  <span className="text-[#E5484D]">{formatArr(prd.arrAtRisk)} ARR at risk</span>
+                )}
+                <span>Generated {prd.generatedAt}</span>
               </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handleCopy}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                >
-                  {copied ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
-                      Copied MD
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      Copy Markdown
-                    </>
-                  )}
-                </button>
-                <button
-                  onClick={handleDownload}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Export .MD
-                </button>
-              </div>
+              <h2 className="mt-2 text-[20px] font-medium tracking-[-0.015em] text-[#F4F4F5]">
+                PRD: {prd.title}
+              </h2>
             </div>
 
-            {/* PRD Body */}
-            <div className="space-y-6 p-6 text-sm text-slate-700">
-              <section>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  1. Problem Statement
-                </h3>
-                <p className="mt-1.5 leading-relaxed text-slate-800">{activePrd.problemStatement}</p>
-              </section>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#1C1C21] px-3 py-2 text-[12px] font-medium text-[#F4F4F5] transition-colors duration-150 hover:border-white/20"
+              >
+                {copied ? <Check size={14} strokeWidth={1.5} /> : <Copy size={14} strokeWidth={1.5} />}
+                <span>{copied ? 'Copied' : 'Copy markdown'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDownload}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#F4F4F5] px-3 py-2 text-[12px] font-medium text-[#0E0E10] transition-colors duration-150 hover:bg-[#E4E4E7]"
+              >
+                <Download size={14} strokeWidth={1.5} />
+                <span>Export .md</span>
+              </button>
+            </div>
+          </div>
 
-              <section>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  2. Target Users & Business Impact
-                </h3>
-                <p className="mt-1.5 leading-relaxed text-slate-800">{activePrd.targetUsers}</p>
-              </section>
+          <div className="space-y-6 p-6 text-[13px] leading-[1.6] text-[#D4D4D8]">
+            <section>
+              <h3 className="text-[13px] font-medium text-[#F4F4F5]">1. Problem statement</h3>
+              <p className="mt-1.5 text-[#A1A1AA]">{prd.problemStatement}</p>
+            </section>
 
-              {activePrd.userEvidence.length > 0 && (
-                <section>
-                  <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-400">
-                    <Quote className="h-3.5 w-3.5" />
-                    3. Voice of Customer (Evidence)
-                  </h3>
-                  <div className="mt-2 space-y-2">
-                    {activePrd.userEvidence.map((ev, i) => (
-                      <blockquote
-                        key={i}
-                        className="rounded-lg border-l-3 border-indigo-500 bg-slate-50 p-3 text-xs"
-                      >
-                        <p className="italic text-slate-800">&ldquo;{ev.quote}&rdquo;</p>
-                        <footer className="mt-1 font-semibold text-slate-500">
-                          — {ev.author} • {ev.segment}
-                        </footer>
-                      </blockquote>
-                    ))}
-                  </div>
-                </section>
-              )}
+            <section>
+              <h3 className="text-[13px] font-medium text-[#F4F4F5]">
+                2. Target users and business impact
+              </h3>
+              <p className="mt-1.5 text-[#A1A1AA]">{prd.targetUsers}</p>
+            </section>
 
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                <section className="rounded-lg border border-slate-100 bg-slate-50/60 p-4">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    4. Proposed Solution (MVP)
-                  </h3>
-                  <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-slate-700">
-                    {activePrd.proposedSolution.map((item, i) => (
-                      <li key={i}>{item}</li>
-                    ))}
-                  </ul>
-                </section>
-
-                <section className="rounded-lg border border-slate-100 bg-slate-50/60 p-4">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    5. Core User Stories
-                  </h3>
-                  <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-slate-700">
-                    {activePrd.userStories.map((story, i) => (
-                      <li key={i}>{story}</li>
-                    ))}
-                  </ul>
-                </section>
+            <section>
+              <h3 className="text-[13px] font-medium text-[#F4F4F5]">
+                3. Voice of customer evidence
+              </h3>
+              <div className="mt-2 space-y-2.5">
+                {prd.linkedSignals.map((sig) => (
+                  <blockquote
+                    key={sig.id}
+                    className="rounded-lg border border-white/6 border-l-2 border-l-[#3B82F6] bg-[#0E0E10] px-4 py-3"
+                  >
+                    <p className="text-[#E4E4E7]">“{sig.quote}”</p>
+                    <footer className="mt-1 font-mono text-[11px] text-[#71717A] tabular-nums">
+                      {sig.author} · {sig.role} · {sig.plan}
+                    </footer>
+                  </blockquote>
+                ))}
               </div>
+            </section>
 
-              <section className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-4">
-                <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-800">
-                  <Target className="h-3.5 w-3.5" />
-                  6. Success & Guardrail Metrics
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <section className="rounded-lg border border-white/8 bg-[#0E0E10] p-4">
+                <h3 className="text-[13px] font-medium text-[#F4F4F5]">
+                  4. Proposed solution (MVP)
                 </h3>
-                <p className="mt-2 text-xs font-semibold text-slate-900">
-                  North Star: <span className="font-normal text-slate-700">{activePrd.northStarMetric}</span>
-                </p>
-                <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-slate-700">
-                  {activePrd.guardrailMetrics.map((m, i) => (
-                    <li key={i}>{m}</li>
+                <ul className="mt-2 space-y-1.5 text-[#A1A1AA]">
+                  {prd.mvpBullets.map((b) => (
+                    <li key={b}>• {b}</li>
+                  ))}
+                  <li>
+                    • Instrument funnel events:{' '}
+                    <span className="mt-1 inline-flex flex-wrap gap-1.5">
+                      {prd.telemetryEvents.map((ev) => (
+                        <code
+                          key={ev}
+                          className="rounded bg-white/8 px-1.5 py-0.5 font-mono text-[11px] text-[#E4E4E7]"
+                        >
+                          {ev}
+                        </code>
+                      ))}
+                    </span>
+                  </li>
+                </ul>
+              </section>
+
+              <section className="rounded-lg border border-white/8 bg-[#0E0E10] p-4">
+                <h3 className="text-[13px] font-medium text-[#F4F4F5]">5. Core user stories</h3>
+                <ul className="mt-2 space-y-2 text-[#A1A1AA]">
+                  {prd.userStories.map((story) => (
+                    <li key={story}>• {story}</li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+
+            <section className="rounded-lg border border-white/8 bg-[#0E0E10] p-4">
+              <h3 className="text-[13px] font-medium text-[#F4F4F5]">
+                6. Success and guardrail metrics
+              </h3>
+              <p className="mt-2 text-[#F4F4F5]">
+                <span className="text-[#3B82F6] font-medium">North star:</span> {prd.northStar}
+              </p>
+              <ul className="mt-2 space-y-1 text-[#A1A1AA]">
+                {prd.guardrails.map((g) => (
+                  <li key={g}>• {g}</li>
+                ))}
+              </ul>
+            </section>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <section className="rounded-lg border border-white/8 bg-[#0E0E10] p-4">
+                <h3 className="text-[13px] font-medium text-[#F4F4F5]">7. Trade-offs and risks</h3>
+                <ul className="mt-2 space-y-1.5 text-[#A1A1AA]">
+                  {prd.risks.map((r) => (
+                    <li key={r}>• {r}</li>
                   ))}
                 </ul>
               </section>
 
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                <section className="rounded-lg border border-amber-200 bg-amber-50/40 p-4">
-                  <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-800">
-                    <ShieldAlert className="h-3.5 w-3.5" />
-                    7. Trade-offs & Risks
-                  </h3>
-                  <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-slate-700">
-                    {activePrd.tradeoffsAndRisks.map((r, i) => (
-                      <li key={i}>{r}</li>
-                    ))}
-                  </ul>
-                </section>
-
-                <section className="rounded-lg border border-indigo-200 bg-indigo-50/40 p-4">
-                  <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-800">
-                    <Rocket className="h-3.5 w-3.5" />
-                    8. Rollout & Experiment Plan
-                  </h3>
-                  <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-slate-700">
-                    {activePrd.rolloutPlan.map((step, i) => (
-                      <li key={i}>{step}</li>
-                    ))}
-                  </ul>
-                </section>
-              </div>
+              <section className="rounded-lg border border-white/8 bg-[#0E0E10] p-4">
+                <h3 className="text-[13px] font-medium text-[#F4F4F5]">
+                  8. Rollout and experiment plan
+                </h3>
+                <ul className="mt-2 space-y-1.5 text-[#A1A1AA]">
+                  {prd.rolloutPlan.map((step) => (
+                    <li key={step.week}>
+                      <span className="font-mono text-[12px] text-[#F4F4F5]">{step.week}:</span>{' '}
+                      {step.detail}
+                    </li>
+                  ))}
+                </ul>
+              </section>
             </div>
           </div>
-        ) : (
-          <div className="flex h-96 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-            <FileText className="h-10 w-10 text-slate-300" />
-            <h3 className="mt-3 text-sm font-bold text-slate-900">No PRD Draft Selected</h3>
-            <p className="mt-1 max-w-sm text-xs text-slate-500">
-              Select any prioritized feature theme on the left to generate a structured 1-page PRD
-              complete with customer quotes, metrics, and rollout plan.
-            </p>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

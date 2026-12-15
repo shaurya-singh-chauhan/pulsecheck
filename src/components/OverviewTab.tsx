@@ -1,273 +1,265 @@
-"use client";
+'use client';
 
-import React from "react";
+import { ArrowRight } from 'lucide-react';
 import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
-  CartesianGrid,
-} from "recharts";
-import {
-  AlertTriangle,
-  ArrowRight,
-  DollarSign,
-  MessageSquare,
-  Sparkles,
-  TrendingUp,
-} from "lucide-react";
-import { FeatureTheme, FeedbackItem } from "@/lib/types";
-import { computeRiceScore, formatCurrency, getThemeMetrics } from "@/lib/analyzer";
+  computeRiceScore,
+  formatArr,
+  type FeedbackCategory,
+  type FeedbackSignal,
+  type RoadmapTheme,
+} from '@/lib/pulsecheckData';
 
 interface OverviewTabProps {
-  productName: string;
-  feedback: FeedbackItem[];
-  themes: FeatureTheme[];
-  onGeneratePrdForTheme: (themeId: string) => void;
-  onJumpToRoadmap: () => void;
+  workspaceName: string;
+  signals: FeedbackSignal[];
+  themes: RoadmapTheme[];
+  onDraftPrd: (themeId: string) => void;
+  onOpenRoadmap: () => void;
 }
 
-const CATEGORY_COLORS: Record<string, string> = {
-  "Churn Risk": "#ef4444",
-  Bug: "#f97316",
-  "UX Friction": "#eab308",
-  "Feature Request": "#6366f1",
-  Praise: "#10b981",
-};
+const CATEGORIES: FeedbackCategory[] = [
+  'Feature Request',
+  'UX Friction',
+  'Churn Risk',
+  'Praise',
+  'Bug',
+];
 
 export function OverviewTab({
-  productName,
-  feedback,
+  workspaceName,
+  signals,
   themes,
-  onGeneratePrdForTheme,
-  onJumpToRoadmap,
+  onDraftPrd,
+  onOpenRoadmap,
 }: OverviewTabProps) {
-  const totalSignals = feedback.length;
-  const churnSignals = feedback.filter((f) => f.category === "Churn Risk");
-  const totalArrAtRisk = feedback
-    .filter((f) => f.sentiment === "negative" || f.category === "Churn Risk")
-    .reduce((acc, f) => acc + f.arrImpact, 0);
-
-  const avgSentiment =
-    totalSignals > 0
-      ? Number((feedback.reduce((a, b) => a + b.sentimentScore, 0) / totalSignals).toFixed(2))
-      : 0;
-
   const rankedThemes = [...themes]
-    .map((t) => ({
-      ...t,
-      rice: computeRiceScore(t),
-      metrics: getThemeMetrics(t.id, feedback),
-    }))
+    .map((theme) => {
+      const linked = signals.filter((s) => s.themeId === theme.id);
+      return {
+        ...theme,
+        rice: computeRiceScore(theme),
+        signalCount: linked.length,
+        arrAtRisk: linked.reduce((sum, s) => sum + s.arrAtRisk, 0),
+        churnCount: linked.filter((s) => s.category === 'Churn Risk').length,
+      };
+    })
     .sort((a, b) => b.rice - a.rice);
 
-  const topTheme = rankedThemes[0];
-  const topChurnTheme = [...rankedThemes].sort(
-    (a, b) => b.metrics.arrAtRisk - a.metrics.arrAtRisk
-  )[0];
+  const topBet = rankedThemes[0];
+  const topChurn =
+    [...rankedThemes].sort((a, b) => b.arrAtRisk - a.arrAtRisk)[0] ?? rankedThemes[0];
 
-  const categories = ["Churn Risk", "Bug", "UX Friction", "Feature Request", "Praise"];
-  const categoryData = categories.map((cat) => ({
-    name: cat,
-    count: feedback.filter((f) => f.category === cat).length,
-    color: CATEGORY_COLORS[cat],
-  }));
+  const totalArrAtRisk = signals.reduce((sum, s) => sum + s.arrAtRisk, 0);
+  const churnEscalations = signals.filter((s) => s.category === 'Churn Risk').length;
+  const avgSentiment =
+    signals.length > 0
+      ? signals.reduce((sum, s) => sum + s.sentimentScore, 0) / signals.length
+      : 0;
 
-  const riceChartData = rankedThemes.slice(0, 6).map((t) => ({
-    name: t.title.length > 26 ? `${t.title.slice(0, 26)}…` : t.title,
-    rice: t.rice,
-    status: t.status,
-  }));
+  const maxRice = Math.max(...rankedThemes.map((t) => t.rice), 1);
+
+  const categoryCounts = CATEGORIES.map((cat) => ({
+    category: cat,
+    count: signals.filter((s) => s.category === cat).length,
+  })).sort((a, b) => b.count - a.count);
+
+  const maxCategoryCount = Math.max(...categoryCounts.map((c) => c.count), 1);
 
   return (
     <div className="space-y-6">
-      {/* KPI Cards */}
+      {/* KPI Row — clean neutral numbers, no decorative icons, no rainbow hues */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold uppercase tracking-wider">
-              Customer Signals
-            </span>
-            <MessageSquare className="h-4 w-4 text-indigo-600" />
-          </div>
-          <p className="mt-2 text-3xl font-bold text-slate-900">{totalSignals}</p>
-          <p className="mt-1 text-xs text-slate-500">
-            Clustered into <span className="font-semibold text-slate-700">{themes.length}</span>{" "}
-            roadmap themes
+        <div className="rounded-xl border border-white/8 bg-[#151518] p-5">
+          <p className="text-[13px] text-[#A1A1AA]">Customer signals</p>
+          <p className="mt-2 font-mono text-[28px] font-medium tracking-tight text-[#F4F4F5] tabular-nums">
+            {signals.length}
+          </p>
+          <p className="mt-1 text-[12px] text-[#71717A]">
+            Clustered into {themes.length} roadmap themes
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold uppercase tracking-wider">
-              ARR at Risk
-            </span>
-            <DollarSign className="h-4 w-4 text-rose-600" />
-          </div>
-          <p className="mt-2 text-3xl font-bold text-rose-600">
-            {formatCurrency(totalArrAtRisk)}
+        <div className="rounded-xl border border-white/8 bg-[#151518] p-5">
+          <p className="text-[13px] text-[#A1A1AA]">ARR at risk</p>
+          <p className="mt-2 font-mono text-[28px] font-medium tracking-tight text-[#E5484D] tabular-nums">
+            {formatArr(totalArrAtRisk)}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            <span className="font-semibold text-rose-600">{churnSignals.length}</span> explicit
-            churn escalations
+          <p className="mt-1 text-[12px] text-[#71717A]">
+            {churnEscalations} explicit churn escalations
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold uppercase tracking-wider">
-              Avg Sentiment
-            </span>
-            <TrendingUp className="h-4 w-4 text-emerald-600" />
-          </div>
-          <p
-            className={`mt-2 text-3xl font-bold ${
-              avgSentiment >= 0.15
-                ? "text-emerald-600"
-                : avgSentiment <= -0.15
-                  ? "text-amber-600"
-                  : "text-slate-900"
-            }`}
-          >
-            {avgSentiment > 0 ? `+${avgSentiment}` : avgSentiment}
+        <div className="rounded-xl border border-white/8 bg-[#151518] p-5">
+          <p className="text-[13px] text-[#A1A1AA]">Average sentiment</p>
+          <p className="mt-2 font-mono text-[28px] font-medium tracking-tight text-[#F4F4F5] tabular-nums">
+            {avgSentiment >= 0 ? `+${avgSentiment.toFixed(2)}` : avgSentiment.toFixed(2)}
           </p>
-          <p className="mt-1 text-xs text-slate-500">Scale: -1.0 (critical) to +1.0 (delight)</p>
+          <p className="mt-1 text-[12px] text-[#71717A]">Scale -1.0 critical to +1.0 delight</p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold uppercase tracking-wider">
-              #1 RICE Score
-            </span>
-            <Sparkles className="h-4 w-4 text-indigo-600" />
-          </div>
-          <p className="mt-2 text-3xl font-bold text-indigo-600">
-            {topTheme ? topTheme.rice.toLocaleString() : "—"}
+        <div className="rounded-xl border border-white/8 bg-[#151518] p-5">
+          <p className="text-[13px] text-[#A1A1AA]">Top RICE score</p>
+          <p className="mt-2 font-mono text-[28px] font-medium tracking-tight text-[#3B82F6] tabular-nums">
+            {topBet ? topBet.rice.toLocaleString() : '0'}
           </p>
-          <p className="mt-1 truncate text-xs text-slate-500">
-            {topTheme ? topTheme.title : "No themes yet"}
+          <p className="mt-1 truncate text-[12px] text-[#71717A]">
+            {topBet ? topBet.title : 'No themes'}
           </p>
         </div>
       </div>
 
-      {/* Executive Action Brief */}
-      {topTheme && topChurnTheme && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-5">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-700">
-              <Sparkles className="h-4 w-4" />
-              Highest-Leverage Roadmap Bet ({productName})
+      {/* Asymmetric Action Row — primary roadmap bet (7 cols) + churn risk callout (5 cols) */}
+      {topBet && topChurn && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="flex flex-col justify-between rounded-xl border border-white/10 bg-[#151518] p-6 lg:col-span-7">
+            <div>
+              <div className="flex items-center gap-2 text-[12px] text-[#A1A1AA]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#3B82F6]" />
+                <span>Highest-leverage roadmap bet · {workspaceName}</span>
+              </div>
+              <h2 className="mt-3 text-[18px] font-medium tracking-[-0.01em] text-[#F4F4F5]">
+                {topBet.title}
+              </h2>
+              <p className="mt-2 text-[14px] leading-[1.6] text-[#A1A1AA]">{topBet.summary}</p>
             </div>
-            <h3 className="mt-2 text-lg font-bold text-slate-900">{topTheme.title}</h3>
-            <p className="mt-1 text-sm text-slate-600">{topTheme.summary}</p>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex gap-3 text-xs font-medium text-slate-700">
-                <span>RICE: {topTheme.rice.toLocaleString()}</span>
-                <span>•</span>
-                <span>{topTheme.metrics.count} user quotes</span>
-                <span>•</span>
-                <span>Effort: {topTheme.effort} PMs</span>
+
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-white/8 pt-4">
+              <div className="flex flex-wrap items-center gap-4 font-mono text-[12px] text-[#A1A1AA] tabular-nums">
+                <span className="text-[#3B82F6]">RICE {topBet.rice.toLocaleString()}</span>
+                <span>{topBet.signalCount} quotes</span>
+                <span>Effort {topBet.effort} PM</span>
               </div>
               <button
-                onClick={() => onGeneratePrdForTheme(topTheme.id)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                type="button"
+                onClick={() => onDraftPrd(topBet.id)}
+                className="inline-flex items-center gap-2 rounded-lg bg-[#F4F4F5] px-3.5 py-2 text-[13px] font-medium text-[#0E0E10] transition-colors duration-150 hover:bg-[#E4E4E7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3B82F6]"
               >
-                Draft 1-Page PRD
-                <ArrowRight className="h-3.5 w-3.5" />
+                <span>Draft 1-page PRD</span>
+                <ArrowRight size={15} strokeWidth={1.5} />
               </button>
             </div>
           </div>
 
-          <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-5">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-rose-700">
-              <AlertTriangle className="h-4 w-4" />
-              Top Revenue / Churn Risk
+          <div className="flex flex-col justify-between rounded-xl border border-white/8 bg-[#151518] p-6 lg:col-span-5">
+            <div>
+              <div className="flex items-center gap-2 text-[12px] text-[#E5484D]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#E5484D]" />
+                <span>Top revenue and churn risk</span>
+              </div>
+              <h2 className="mt-3 text-[18px] font-medium tracking-[-0.01em] text-[#F4F4F5]">
+                {topChurn.title}
+              </h2>
+              <p className="mt-2 text-[14px] leading-[1.6] text-[#A1A1AA]">{topChurn.summary}</p>
             </div>
-            <h3 className="mt-2 text-lg font-bold text-slate-900">{topChurnTheme.title}</h3>
-            <p className="mt-1 text-sm text-slate-600">{topChurnTheme.summary}</p>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex gap-3 text-xs font-medium text-slate-700">
-                <span className="text-rose-700 font-semibold">
-                  {formatCurrency(topChurnTheme.metrics.arrAtRisk)} ARR at risk
-                </span>
-                <span>•</span>
-                <span>{topChurnTheme.metrics.churnSignals} churn flags</span>
+
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-white/8 pt-4">
+              <div className="flex items-center gap-3 font-mono text-[12px] tabular-nums">
+                <span className="text-[#E5484D]">{formatArr(topChurn.arrAtRisk)} ARR at risk</span>
+                <span className="text-[#71717A]">{topChurn.churnCount} churn flags</span>
               </div>
               <button
-                onClick={onJumpToRoadmap}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3.5 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
+                type="button"
+                onClick={onOpenRoadmap}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#1C1C21] px-3 py-2 text-[13px] font-medium text-[#F4F4F5] transition-colors duration-150 hover:border-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3B82F6]"
               >
-                Review in RICE Matrix
-                <ArrowRight className="h-3.5 w-3.5" />
+                <span>Review in RICE</span>
+                <ArrowRight size={15} strokeWidth={1.5} />
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Charts */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <h3 className="text-sm font-bold text-slate-900">Feedback Signals by Category</h3>
-          <p className="text-xs text-slate-500">
-            Distribution of incoming voice-of-customer tickets and interviews
-          </p>
-          <div className="mt-4 h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={categoryData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#475569" }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#475569" }} />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: "8px",
-                    border: "1px solid #e2e8f0",
-                    fontSize: "12px",
-                  }}
-                />
-                <Bar dataKey="count" radius={[6, 6, 0, 0]}>
-                  {categoryData.map((entry, idx) => (
-                    <Cell key={idx} fill={entry.color} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+      {/* Asymmetric Data Row — Primary wide RICE Leaderboard (8 cols) + Ranked Category Breakdown (4 cols) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="rounded-xl border border-white/8 bg-[#151518] p-6 lg:col-span-8">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h3 className="text-[15px] font-medium text-[#F4F4F5]">RICE priority leaderboard</h3>
+              <p className="mt-0.5 text-[12px] text-[#71717A]">
+                Ranked by (Reach × Impact × Confidence) ÷ Effort
+              </p>
+            </div>
+            <span className="font-mono text-[11px] text-[#71717A]">Top bet highlighted</span>
+          </div>
+
+          <div className="mt-6 space-y-4">
+            {rankedThemes.map((theme, idx) => {
+              const pct = Math.max((theme.rice / maxRice) * 100, 3);
+              const isLeader = idx === 0;
+              return (
+                <button
+                  key={theme.id}
+                  type="button"
+                  onClick={() => onDraftPrd(theme.id)}
+                  className="group block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3B82F6]"
+                >
+                  <div className="flex items-baseline justify-between gap-4">
+                    <div className="flex items-baseline gap-2.5 min-w-0">
+                      <span
+                        className={`font-mono text-[12px] tabular-nums ${
+                          isLeader ? 'text-[#3B82F6]' : 'text-[#71717A]'
+                        }`}
+                      >
+                        0{idx + 1}
+                      </span>
+                      <span className="text-[13px] text-[#F4F4F5] transition-colors duration-150 group-hover:text-[#3B82F6]">
+                        {theme.title}
+                      </span>
+                    </div>
+                    <span
+                      className={`shrink-0 font-mono text-[12px] tabular-nums ${
+                        isLeader ? 'text-[#3B82F6] font-medium' : 'text-[#A1A1AA]'
+                      }`}
+                    >
+                      {theme.rice.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/6">
+                    <div
+                      className={`h-full rounded-full transition-colors duration-150 ${
+                        isLeader
+                          ? 'bg-[#3B82F6]'
+                          : 'bg-[#52525B] group-hover:bg-[#71717A]'
+                      }`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-          <h3 className="text-sm font-bold text-slate-900">RICE Priority Leaderboard</h3>
-          <p className="text-xs text-slate-500">
-            Ranked by (Reach × Impact × Confidence) ÷ Effort
+        <div className="rounded-xl border border-white/8 bg-[#151518] p-6 lg:col-span-4">
+          <h3 className="text-[15px] font-medium text-[#F4F4F5]">Signals by category</h3>
+          <p className="mt-0.5 text-[12px] text-[#71717A]">
+            Distribution across {signals.length} tickets and interviews
           </p>
-          <div className="mt-4 h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={riceChartData}
-                layout="vertical"
-                margin={{ top: 4, right: 20, left: 10, bottom: 0 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
-                <XAxis type="number" tick={{ fontSize: 11, fill: "#475569" }} />
-                <YAxis
-                  type="category"
-                  dataKey="name"
-                  width={150}
-                  tick={{ fontSize: 11, fill: "#334155" }}
-                />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: "8px",
-                    border: "1px solid #e2e8f0",
-                    fontSize: "12px",
-                  }}
-                />
-                <Bar dataKey="rice" fill="#4f46e5" radius={[0, 6, 6, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+
+          <div className="mt-6 space-y-4">
+            {categoryCounts.map((item) => {
+              const pct = Math.max((item.count / maxCategoryCount) * 100, item.count > 0 ? 6 : 0);
+              const isChurn = item.category === 'Churn Risk';
+              return (
+                <div key={item.category}>
+                  <div className="flex items-center justify-between text-[13px]">
+                    <span className="text-[#D4D4D8]">{item.category}</span>
+                    <span className="font-mono text-[12px] text-[#A1A1AA] tabular-nums">
+                      {item.count}
+                    </span>
+                  </div>
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/6">
+                    <div
+                      className={`h-full rounded-full ${
+                        isChurn ? 'bg-[#E5484D]' : 'bg-[#71717A]'
+                      }`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
